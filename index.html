@@ -38,8 +38,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <button id="tlEnter" style="background:#d4a62a;color:#16130a;border:0;border-radius:999px;padding:12px 34px;font:700 16px 'Open Sans',sans-serif;cursor:pointer;min-height:44px">Entrar na estante</button></div>
 <script>(function(){
  var P="https://script.google.com/macros/s/AKfycbzLzExHVresqBfzJl0zCSEnQRYcUbw_35qIs9FKi9vO48LUG6yr8KUmHYhUZ9jb2Jzi/exec",K=(function(){var m=/[#&]k=([^&]+)/.exec(location.hash||"");if(m){try{localStorage.setItem("tl:k",decodeURIComponent(m[1]));history.replaceState(null,"",location.pathname)}catch(e){}return decodeURIComponent(m[1])}try{return localStorage.getItem("tl:k")||""}catch(e){return ""}})();
- function get(q){return fetch(P+'?k='+encodeURIComponent(K)+'&'+q,{redirect:'follow'}).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(j){if(j&&j.erro)throw new Error(j.erro);return j})}
- function post(o){o.k=K;return fetch(P,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)}).then(function(r){return r.json()}).then(function(j){if(j&&j.erro)throw new Error(j.erro);return j})}
+ function get(q){return fetch(P+'?k='+encodeURIComponent(K)+'&'+q,{redirect:'follow'}).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(j){if(j&&j.erro){if(j.erro==='chave'&&window.__tlPedeChave){try{localStorage.removeItem('tl:k')}catch(e){}window.__tlPedeChave('A chave guardada neste aparelho não foi aceita. Cole a chave de novo.')}throw new Error(j.erro==='chave'?'Falta a chave da estante neste aparelho.':j.erro)}return j})}
+ function post(o){o.k=K;return fetch(P,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)}).then(function(r){return r.json()}).then(function(j){if(j&&j.erro){if(j.erro==='chave'&&window.__tlPedeChave){try{localStorage.removeItem('tl:k')}catch(e){}window.__tlPedeChave('A chave guardada neste aparelho não foi aceita. Cole a chave de novo.')}throw new Error(j.erro==='chave'?'Falta a chave da estante neste aparelho.':j.erro)}return j})}
  var mcp={callTool:function(server,tool,input){
   if(tool==='search_files')return get('a=list').then(function(p){return {payload:p}});
   if(tool==='download_file_content'){var id=input.fileId,parts=[];function step(ini){return get('a=chunk&id='+encodeURIComponent(id)+'&ini='+ini).then(function(r){parts.push(r.b64);if(window.__dlProg&&r.total)window.__dlProg(r.fim/r.total);if(r.fim<r.total)return step(r.fim);var bin='',out;var arrs=parts.map(function(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u});var n=arrs.reduce(function(a,u){return a+u.length},0);out=new Uint8Array(n);var o=0;arrs.forEach(function(u){out.set(u,o);o+=u.length});return {content:[{type:'resource',resource:{bytes:out}}]}})}return step(0)}
@@ -1767,6 +1767,14 @@ renderLib();
 })();
 }
 </script>
+<script>(function(){
+ function box(msg){if(document.getElementById('tlKey'))return;var d=document.createElement('div');d.id='tlKey';d.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(10,35,80,.97);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Open Sans,Arial,sans-serif';
+  d.innerHTML='<div style="max-width:420px;width:100%;background:#123f8c;color:#fff;border-radius:16px;padding:22px"><h2 style="margin:0 0 10px;font:700 22px Georgia,serif">Ligar ao Drive dos livros</h2><p style="margin:0 0 14px;line-height:1.45">'+msg+'</p><input id="tlKeyIn" type="text" autocomplete="off" placeholder="Cole aqui a chave da estante" style="width:100%;box-sizing:border-box;font-size:16px;padding:12px;border-radius:10px;border:0;margin-bottom:12px"><button id="tlKeyOk" style="width:100%;min-height:46px;border:0;border-radius:999px;background:#d4a62a;color:#16130a;font:700 16px Open Sans,Arial,sans-serif">Salvar e abrir os livros</button><p style="margin:12px 0 0;font-size:13px;color:#dce7fb">A chave fica guardada só neste aparelho. Ela está na mensagem do Claude sobre a versão instalável, no final do link, depois de #k=.</p></div>';
+  document.body.appendChild(d);document.getElementById('tlKeyOk').onclick=function(){var v=(document.getElementById('tlKeyIn').value||'').trim().replace(/^.*#k=/,'');if(!v)return;try{localStorage.setItem('tl:k',v)}catch(e){}location.reload()}}
+ window.__tlPedeChave=box;
+ var k='';try{k=localStorage.getItem('tl:k')||''}catch(e){}
+ if(!k&&!/[#&]k=/.test(location.hash))addEventListener('DOMContentLoaded',function(){box('Este aparelho ainda não tem a chave da estante. Cole a chave uma vez e os 609 livros aparecem.')});
+})();</script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script>
 </body>
 </html>
