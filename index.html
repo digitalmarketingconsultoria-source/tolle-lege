@@ -67,6 +67,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;gap:8px;font-size:15px}
 .btn.gold{background:var(--gold);border-color:var(--gold);color:#16130a;font-weight:700}
 .btn.gold:hover{background:var(--gold2)}
+#offBtn[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#16130a;font-weight:700}
 .btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 select.btn{appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;background-size:5px 5px;background-repeat:no-repeat}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
@@ -127,6 +128,7 @@ select.btn{appearance:none;padding-right:30px;background-image:linear-gradient(4
 <button id="viewBtn" class="btn" aria-label="Trocar entre grade e lista">Lista</button>
 <button id="statsBtn" class="btn">Minhas leituras</button>
 <button id="dlAll" class="btn">Baixar todos</button>
+<button id="offBtn" class="btn" aria-pressed="false" title="Usar só os livros já baixados neste aparelho, sem internet">Sem internet</button>
 <button id="srcBtn" class="btn gold">Pasta do Drive</button>
 </div>
 <nav class="cats" id="cats" aria-label="Categorias"></nav>
@@ -552,14 +554,15 @@ function authorOf(b){
  return b.aut='';
 }
 function renderAuts(){
- const cnt={};BOOKS.forEach(b=>{const a=authorOf(b);if(a)cnt[a]=(cnt[a]||0)+1});
+ const BOOKS=libBase();const cnt={};BOOKS.forEach(b=>{const a=authorOf(b);if(a)cnt[a]=(cnt[a]||0)+1});
  const ks=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,'pt'));
  if(!ks.length){$('#auts').innerHTML='';return}
  $('#auts').innerHTML='<span class="lbl">Autores:</span>'+[['',BOOKS.length,'Todos'],...ks.map(k=>[k,cnt[k],k])].map(([k,n,lab])=>`<button class="cat" data-aut="${esc(k)}" aria-pressed="${AUT===k}">${esc(lab)} <small style="display:inline">· ${n}</small></button>`).join('');
 }
 $('#auts').onclick=e=>{const b=e.target.closest('[data-aut]');if(b){AUT=b.dataset.aut;renderLib()}};
+function libBase(){return OFFLINE?BOOKS.filter(b=>CACHED.has(b.id)):BOOKS}
 function renderCats(){
- const cnt={};BOOKS.forEach(b=>{const c=catOf(b);cnt[c]=(cnt[c]||0)+1});
+ const BOOKS=libBase();const cnt={};BOOKS.forEach(b=>{const c=catOf(b);cnt[c]=(cnt[c]||0)+1});
  const order=[...CATS.map(c=>c[0]),...Object.keys(cnt).filter(k=>!CATS.some(c=>c[0]===k)&&k!=='Outros').sort(),'Outros'].filter(k=>cnt[k]);
  if(!BOOKS.length){$('#cats').innerHTML='';return}
  $('#cats').innerHTML=[['Todas',BOOKS.length],...order.map(k=>[k,cnt[k]])].map(([k,n])=>`<button class="cat" data-cat="${esc(k)}" aria-pressed="${CAT===k}">${esc(k)}<small>${n} ${n===1?'livro':'livros'}</small></button>`).join('');
@@ -575,7 +578,7 @@ function renderChips(){
 }
 function visible(){
  const q=$('#q').value.trim().toLowerCase();
- let L=BOOKS.filter(b=>(!q||b.title.toLowerCase().includes(q)||authorOf(b).toLowerCase().includes(q))&&(CAT==='Todas'||catOf(b)===CAT)&&(!AUT||authorOf(b)===AUT));
+ let L=libBase().filter(b=>(!q||b.title.toLowerCase().includes(q)||authorOf(b).toLowerCase().includes(q))&&(CAT==='Todas'||catOf(b)===CAT)&&(!AUT||authorOf(b)===AUT));
  const s=b=>ST[b.id]||{};
  if(FILTER==='novos')L=L.filter(b=>b.novo);
  else if(FILTER==='reading')L=L.filter(b=>s(b).pct>0&&!s(b).done);
@@ -590,13 +593,14 @@ function visible(){
 function renderLib(){
  renderCats();renderAuts();renderChips();
  $('#lib').classList.toggle('list',P.view==='list');$('#viewBtn').textContent=P.view==='list'?'Grade':'Lista';$('#sort').value=P.sort;
- $('#srcLabel').textContent=`Livros da pasta ${P.folderName||'do Drive'}${P.sub?' e subpastas':''}${OFFLINE?' · sem internet, mostrando os baixados':''}`;
- const last=BOOKS.filter(b=>ST[b.id]?.last&&!ST[b.id]?.done).sort((a,b)=>ST[b.id].last-ST[a.id].last)[0];
+ $('#srcLabel').textContent=`Livros da pasta ${P.folderName||'do Drive'}${P.sub?' e subpastas':''}${OFFLINE?' · sem internet: '+libBase().length+' livros baixados neste aparelho':''}`;$('#offBtn').setAttribute('aria-pressed',String(!!P.offMode));$('#offBtn').textContent=P.offMode?'Sem internet: ligado':'Sem internet';void ``;
+ const last=libBase().filter(b=>ST[b.id]?.last&&!ST[b.id]?.done).sort((a,b)=>ST[b.id].last-ST[a.id].last)[0];
  $('#hero').innerHTML=last?`<div class="hero"><button class="book" data-open="${esc(last.id)}" aria-label="Continuar lendo">${coverHTML(last)}</button><div><div class="k">Continuar lendo</div><h2>${esc(cleanTitle(last.title))}</h2><div class="prog"><i style="width:${bookPct(last)}%"></i></div><div class="m" style="color:var(--mut);font-size:14px">${bookPct(last)}% lido</div><button class="btn gold" style="margin-top:12px" data-open="${esc(last.id)}">Continuar</button></div></div>`:'';
  const L=visible();
  $('#grid').innerHTML=L.map(b=>{const pc=bookPct(b),s=ST[b.id]||{};
   return `<div class="book" style="position:relative"><button class="book" data-open="${esc(b.id)}" style="width:100%">${coverHTML(b)}${s.done?'<span class="badge">Lido</span>':pc?`<span class="badge">${pc}%</span>`:CACHED.has(b.id)?'':'<span class="badge">Novo</span>'}<div><div class="t">${esc(cleanTitle(b.title))}</div><div class="m">${/epub/i.test(b.mime)?'EPUB':'PDF'}${b.size?' · '+(b.size/1048576).toFixed(1).replace('.',',')+' MB':''}${CACHED.has(b.id)?' · baixado':''}</div>${pc&&!s.done?`<div class="prog" style="margin:6px 0 0"><i style="width:${pc}%"></i></div>`:''}</div></button><button class="more" data-more="${esc(b.id)}" aria-label="Opções do livro">⋯</button>${CACHED.has(b.id)?'':`<button class="more dl" data-dl="${esc(b.id)}" aria-label="Baixar para ler sem internet" title="Baixar para ler sem internet">${DLING.has(b.id)?'…':'↓'}</button>`}</div>`}).join('');
- if(!BOOKS.length&&MCP)$('#libMsg').innerHTML=`<div class="empty"><b>Nenhum ebook nesta pasta.</b><br>A pasta ${esc(P.folderName||'')} ${P.sub?'e as subpastas dela não têm':'não tem'} arquivos PDF ou EPUB soltos. Toque em <b>Pasta do Drive</b> e cole o link da pasta dos seus livros. </div>`;
+ if(OFFLINE&&!libBase().length)$('#libMsg').innerHTML='<div class="empty"><b>Nenhum livro baixado neste aparelho.</b><br>Com internet, toque em ↓ no livro ou em Baixar todos para guardar os livros aqui.</div>';
+ else if(!BOOKS.length&&MCP)$('#libMsg').innerHTML=`<div class="empty"><b>Nenhum ebook nesta pasta.</b><br>A pasta ${esc(P.folderName||'')} ${P.sub?'e as subpastas dela não têm':'não tem'} arquivos PDF ou EPUB soltos. Toque em <b>Pasta do Drive</b> e cole o link da pasta dos seus livros. </div>`;
  else if(BOOKS.length&&!L.length)$('#libMsg').innerHTML='<div class="empty">Nenhum livro com esse filtro.</div>';
  else if(MCP)$('#libMsg').innerHTML='';
 }
@@ -665,14 +669,17 @@ async function downloadBook(id){
  catch(e){toast('Não consegui baixar: '+(e?.message||'erro'))}
  DLING.delete(id);renderLib();
 }
-$('#dlAll').onclick=async()=>{const L=visible().filter(b=>!CACHED.has(b.id));if(!L.length){toast('Todos os livros desta lista já estão baixados.');return}toast('Baixando '+L.length+' livros, 3 de cada vez…');let i=0;const w=async()=>{while(i<L.length){const b=L[i++];await downloadBook(b.id)}};await Promise.all([w(),w(),w()]);toast('Downloads concluídos.')};
-addEventListener('offline',()=>{OFFLINE=true;FILTER='down';renderLib()});
-addEventListener('online',()=>{OFFLINE=false;if(MCP)refresh()});
+$('#dlAll').onclick=async()=>{if(OFFLINE){toast('Sem internet agora. Os livros baixados já estão na estante.');return}const L=visible().filter(b=>!CACHED.has(b.id));if(!L.length){toast('Todos os livros desta lista já estão baixados.');return}toast('Baixando '+L.length+' livros, 3 de cada vez…');let i=0;const w=async()=>{while(i<L.length){const b=L[i++];await downloadBook(b.id)}};await Promise.all([w(),w(),w()]);toast('Downloads concluídos.')};
+addEventListener('offline',()=>{OFFLINE=true;renderLib()});
+addEventListener('online',()=>{if(P.offMode)return;OFFLINE=false;if(MCP)refresh()});
+function setOffMode(on){P.offMode=!!on;save('prefs');if(on){OFFLINE=true;if(FILTER==='down')FILTER='all';renderLib();toast('Sem internet ligado: só os livros baixados neste aparelho.')}else{OFFLINE=!navigator.onLine;renderLib();if(!OFFLINE&&MCP)refresh();else toast('Sem internet desligado.')}}
+$('#offBtn').onclick=()=>setOffMode(!P.offMode);
 
 async function refresh(){
+ if(P.offMode||!navigator.onLine){OFFLINE=true;await loadCachedKeys();await loadCovers();renderLib();return}
  $('#libMsg').innerHTML='<div class="empty"><div class="spin"></div>Lendo a pasta no Google Drive…</div>';
- try{BOOKS=await listBooks();OFFLINE=false;ls.set('books',BOOKS);await loadCovers();await loadCachedKeys();renderLib()}
- catch(e){if(!navigator.onLine||CACHED.size){OFFLINE=true;await loadCachedKeys();FILTER='down';renderLib();if(!navigator.onLine)return}$('#libMsg').innerHTML=`<div class="empty"><b>Não consegui ler o Google Drive.</b><br>${esc(e?.message||'')}<br><button class="btn gold" style="margin-top:12px" id="retry">Tentar de novo</button></div>`;$('#retry').onclick=refresh}
+ try{BOOKS=await Promise.race([listBooks(),new Promise((_,no)=>setTimeout(()=>no(new Error('A internet está lenta ou fora do ar.')),25000))]);OFFLINE=false;ls.set('books',BOOKS);await loadCovers();await loadCachedKeys();renderLib()}
+ catch(e){if(!navigator.onLine||CACHED.size){OFFLINE=true;await loadCachedKeys();await loadCovers();renderLib();if(!navigator.onLine)return}$('#libMsg').innerHTML=`<div class="empty"><b>Não consegui ler o Google Drive.</b><br>${esc(e?.message||'')}<br><button class="btn gold" style="margin-top:12px" id="retry">Tentar de novo</button></div>`;$('#retry').onclick=refresh}
 }
 
 /* ---------- abrir livro ---------- */
@@ -1760,7 +1767,7 @@ renderLib();
   for(const d of snap.docs){const id=d.id??d.ref?.id;const v=d.data();if(!id||!v)continue;if(id==='stats'){mergeStats(v)}else if(id==='prefs'){Object.assign(P,v);fixSrc(v);if(!v.fxv){P.fx='curl';P.fxv=1}}else if(id.startsWith('b_')){const k=id.slice(2);const local=ST[k];ST[k]=(!local||(v.last||0)>=(local.last||0))?JSON.parse(JSON.stringify(v)):local}}
   ls.set('prefs',P)}catch(e){console.warn(e)}}
  MCP=mcp;await loadCachedKeys();
- if(!MCP&&CACHED.size){OFFLINE=true;FILTER='down';$('#bootMsg').style.display='none';renderLib();return}
+ if(!MCP&&CACHED.size){OFFLINE=true;$('#bootMsg').style.display='none';renderLib();return}
  if(!MCP){$('#bootMsg').textContent='Não consegui falar com o seu Google Drive nesta tela. Abra a página no Claude com a conta onde o Drive está conectado.';return}
  $('#bootMsg').style.display='none';
  await refresh();
