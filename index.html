@@ -593,7 +593,7 @@ function visible(){
 function renderLib(){
  renderCats();renderAuts();renderChips();
  $('#lib').classList.toggle('list',P.view==='list');$('#viewBtn').textContent=P.view==='list'?'Grade':'Lista';$('#sort').value=P.sort;
- $('#srcLabel').textContent=`Livros da pasta ${P.folderName||'do Drive'}${P.sub?' e subpastas':''}${OFFLINE?' · sem internet: '+libBase().length+' livros baixados neste aparelho':''}`;$('#offBtn').setAttribute('aria-pressed',String(!!P.offMode));$('#offBtn').textContent=P.offMode?'Sem internet: ligado':'Sem internet';void ``;
+ $('#srcLabel').textContent=`Livros da pasta ${P.folderName||'do Drive'}${P.sub?' e subpastas':''}${OFFLINE?' · sem internet: '+(n=>n+(n===1?' livro baixado':' livros baixados'))(libBase().length)+' neste aparelho':''}`;$('#offBtn').setAttribute('aria-pressed',String(!!P.offMode));$('#offBtn').textContent=P.offMode?'Sem internet: ligado':'Sem internet';void ``;
  const last=libBase().filter(b=>ST[b.id]?.last&&!ST[b.id]?.done).sort((a,b)=>ST[b.id].last-ST[a.id].last)[0];
  $('#hero').innerHTML=last?`<div class="hero"><button class="book" data-open="${esc(last.id)}" aria-label="Continuar lendo">${coverHTML(last)}</button><div><div class="k">Continuar lendo</div><h2>${esc(cleanTitle(last.title))}</h2><div class="prog"><i style="width:${bookPct(last)}%"></i></div><div class="m" style="color:var(--mut);font-size:14px">${bookPct(last)}% lido</div><button class="btn gold" style="margin-top:12px" data-open="${esc(last.id)}">Continuar</button></div></div>`:'';
  const L=visible();
